@@ -10,17 +10,7 @@ Technologies : Python, Claude sur Amazon Bedrock, MCP (Model Context Protocol), 
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    U[Client ou support] -->|chat| O[Orchestrateur<br/>Claude]
-    U -->|clic : confirmer, approuver| S[API du site<br/>sans modèle]
-    O -->|A2A| C[Agent commandes<br/>Claude]
-    O -->|A2A| R[Agent remboursements<br/>Claude]
-    C -->|MCP| M[Serveur MCP<br/>droits, règles, audit]
-    R -->|MCP| M
-    S -->|MCP| M
-    M --> D[(SQLite)]
-```
+![Schéma : l'utilisateur parle à l'orchestrateur, qui délègue aux agents commandes et remboursements. Ses clics passent par l'API du site, sans modèle. Tous les accès aux données passent par le serveur MCP.](docs/architecture.svg)
 
 L'API du site et l'orchestrateur sont dans le même service, mais suivent deux chemins séparés avec des jetons différents.
 
@@ -112,14 +102,6 @@ pytest
 ```
 
 Les tests lancent les quatre services sur de vrais ports HTTP et ne remplacent que l'appel à Bedrock. L'un d'eux simule un modèle hostile qui tente de payer un remboursement et de lire la commande d'un autre client. Ils vérifient les règles et les échanges entre services, pas la qualité des réponses de Claude.
-
-## Limites avant une mise en production
-
-- **Paiement simulé** : le statut passe à `refunded`, aucun prestataire n'est appelé.
-- **Connexion de démo sans mot de passe** (`DEMO_LOGIN`) : à remplacer par un vrai fournisseur d'identité, comme Amazon Cognito.
-- **Secret JWT partagé** : un service compromis pourrait créer des jetons. Il faudrait un service d'émission dédié et des clés asymétriques.
-- **Conversations en mémoire** : elles disparaissent au redémarrage et imposent une seule instance de l'orchestrateur.
-- **SQLite et HTTP interne** : prévoir une base gérée, TLS entre services et une limite de débit par utilisateur.
 
 ## Organisation du code
 
