@@ -1,6 +1,7 @@
 """MCP server: the only way to reach shop data, for agents and for the website alike."""
 
 from typing import Annotated, Any, Literal
+from urllib.parse import urlsplit
 
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.auth.provider import AccessToken
@@ -13,7 +14,6 @@ from pydantic import Field
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
-from urllib.parse import urlsplit
 
 from ..auth import SHOP_MCP, AuthError, Principal, decode
 from ..config import Settings

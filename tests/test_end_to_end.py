@@ -5,7 +5,7 @@ import json
 import httpx2
 import pytest
 
-from shop_assistant.auth import ORDERS_AGENT, SHOP_MCP, issue_user_token, verify, delegate, ORCHESTRATOR
+from shop_assistant.auth import ORCHESTRATOR, ORDERS_AGENT, SHOP_MCP, delegate, issue_user_token, verify
 from shop_assistant.mcp_client import shop_client
 from shop_assistant.stub_llm import call, reply, respond, text
 

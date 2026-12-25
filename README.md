@@ -6,6 +6,8 @@ Un client demande où est sa commande ou veut être remboursé. Un agent orchest
 
 Technologies : Python, Claude sur Amazon Bedrock, MCP (Model Context Protocol), A2A (Agent2Agent), FastAPI, SQLite, Docker.
 
+![Page de démo : le remboursement préparé attend la confirmation du client](docs/demo.png)
+
 ## Architecture
 
 ```mermaid
@@ -131,3 +133,7 @@ src/shop_assistant/
 ├── agents/            agents spécialisés exposés en A2A
 └── orchestrator/      API, délégation A2A, page web
 ```
+
+## Licence
+
+[MIT](LICENSE)
