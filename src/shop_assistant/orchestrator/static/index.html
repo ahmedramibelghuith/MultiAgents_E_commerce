@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Service client</title>
+<style>
+  :root { color-scheme: light dark; --line: color-mix(in srgb, currentColor 20%, transparent); --accent: #0b6e4f; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 720px; height: 100dvh; padding: 16px; display: flex; flex-direction: column; gap: 12px; font: 16px/1.5 system-ui, sans-serif; }
+  header, form, .actions { display: flex; gap: 8px; align-items: center; }
+  h1 { font-size: 1.15rem; margin: 0 auto 0 0; }
+  #log { flex: 1; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .message { max-width: 85%; padding: 8px 12px; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); }
+  .user { align-self: flex-end; background: var(--accent); color: #fff; }
+  .notice { align-self: center; border: 0; opacity: .75; font-size: .9rem; }
+  .refund { border: 2px solid var(--accent); border-radius: 8px; padding: 12px; margin-bottom: 8px; }
+  .refund p { margin: 0 0 8px; }
+  input { flex: 1; min-width: 0; }
+  input, select, button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; }
+  :disabled { opacity: .5; cursor: default; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Service client</h1>
+  <label for="user">Compte de démo</label>
+  <select id="user">
+    <option value="alice">Alice (cliente)</option>
+    <option value="bob">Bob (client)</option>
+    <option value="sam">Sam (support)</option>
+  </select>
+</header>
+<div id="log" role="log" aria-live="polite"></div>
+<section id="refunds" aria-label="Remboursements à traiter"></section>
+<form id="form">
+  <input id="message" aria-label="Votre message" placeholder="Où est ma commande ORD-1002 ?" maxlength="4000" autocomplete="off" required>
+  <button class="primary" id="send">Envoyer</button>
+</form>
+<script>
+const $ = (id) => document.getElementById(id);
+let session = null;
+
+// Text is always set with textContent, so nothing from a model or an order runs as HTML.
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function show(kind, text) {
+  const node = element("div", `message ${kind}`, text);
+  $("log").append(node);
+  node.scrollIntoView({ block: "end" });
+  return node;
+}
+
+async function api(current, method, path, body) {
+  const headers = { "Content-Type": "application/json" };
+  if (current.token) headers.Authorization = `Bearer ${current.token}`;
+  const response = await fetch(path, { method, headers, body: body && JSON.stringify(body) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : `Erreur ${response.status}`);
+  return data;
+}
+
+const OUTCOMES = {
+  refunded: "Remboursement effectué (paiement simulé).",
+  pending_approval: "Confirmé. Le montant demande l'accord du support.",
+  cancelled: "Remboursement annulé.",
+  rejected: "Remboursement refusé.",
+};
+
+function showRefunds(refunds) {
+  const current = session;
+  $("refunds").replaceChildren(...refunds.map((refund) => {
+    const amount = (refund.amount_cents / 100).toLocaleString("fr-FR", { style: "currency", currency: refund.currency });
+    const card = element("div", "refund");
+    const actions = element("div", "actions");
+    const add = (label, className, path, body) => {
+      const button = element("button", className, label);
+      button.type = "button";
+      button.onclick = async () => {
+        actions.querySelectorAll("button").forEach((other) => { other.disabled = true; });
+        let notice;
+        try {
+          notice = OUTCOMES[(await api(current, "POST", `/refunds/${refund.id}/${path}`, body)).status];
+        } catch (error) { notice = error.message; }
+        if (session !== current) return;
+        show("notice", notice);
+        refresh(current);
+      };
+      actions.append(button);
+    };
+    if (current.role === "support") {
+      add("Approuver", "primary", "decision", { approve: true });
+      add("Refuser", "", "decision", { approve: false });
+    } else {
+      add("Confirmer le remboursement", "primary", "confirm");
+      add("Annuler", "", "cancel");
+    }
+    const who = current.role === "support" ? ` (client : ${refund.customer_id})` : "";
+    card.append(element("p", "", `${amount} : ${refund.items.join(", ")}, commande ${refund.order_id}${who}`), actions);
+    return card;
+  }));
+}
+
+async function refresh(current) {
+  try {
+    const refunds = await api(current, "GET", "/refunds/to-decide");
+    if (session === current) showRefunds(refunds);
+  } catch (error) { if (session === current) show("notice", error.message); }
+}
+
+async function signIn() {
+  const current = session = { token: null, role: null, conversation: null };
+  $("log").replaceChildren();
+  $("refunds").replaceChildren();
+  $("send").disabled = true;
+  try {
+    const login = await api(current, "POST", "/auth/demo-login", { user: $("user").value });
+    if (session !== current) return;
+    current.token = login.access_token;
+    current.role = login.role;
+    $("send").disabled = false;
+    show("assistant", "Bonjour ! Une question sur une commande ou un remboursement ?");
+    refresh(current);
+  } catch (error) { if (session === current) show("notice", `Connexion impossible : ${error.message}`); }
+}
+
+$("user").onchange = signIn;
+$("form").onsubmit = async (event) => {
+  event.preventDefault();
+  const current = session;
+  const message = $("message").value.trim();
+  if (!message || $("send").disabled) return;
+  $("message").value = "";
+  $("send").disabled = true;
+  show("user", message);
+  const waiting = show("notice", "Recherche en cours…");
+  try {
+    const reply = await api(current, "POST", "/chat", { message, conversation_id: current.conversation });
+    if (session !== current) return;
+    current.conversation = reply.conversation_id;
+    show("assistant", reply.answer);
+    showRefunds(reply.refunds_to_decide);
+  } catch (error) {
+    if (session === current) show("notice", error.message);
+  } finally {
+    waiting.remove();
+    if (session === current) { $("send").disabled = false; $("message").focus(); }
+  }
+};
+signIn();
+</script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+# Only the orchestrator is reachable from outside. Only shop-mcp has the database,
+# and only the services that call Claude receive the AWS credentials.
+
+x-service: &service
+  build: .
+  image: shop-assistant
+  env_file: .env
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
+x-urls: &urls
+  ORDERS_AGENT_URL: http://orders-agent:8001
+  REFUNDS_AGENT_URL: http://refunds-agent:8002
+  MCP_URL: http://shop-mcp:8100/mcp
+  DB_PATH: /data/shop.db
+
+# Taken from your shell when set. On AWS, use an IAM role instead.
+x-llm-environment: &llm-environment
+  <<: *urls
+  AWS_ACCESS_KEY_ID:
+  AWS_SECRET_ACCESS_KEY:
+  AWS_SESSION_TOKEN:
+  AWS_BEARER_TOKEN_BEDROCK:
+
+x-healthcheck: &healthcheck
+  interval: 5s
+  timeout: 3s
+  retries: 12
+
+services:
+  shop-mcp:
+    <<: *service
+    command: shop-mcp
+    environment: *urls
+    volumes: ["shop-data:/data"]
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8100/health')"]
+
+  orders-agent:
+    <<: *service
+    command: orders-agent
+    environment: *llm-environment
+    depends_on: { shop-mcp: { condition: service_healthy } }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/health')"]
+
+  refunds-agent:
+    <<: *service
+    command: refunds-agent
+    environment: *llm-environment
+    depends_on: { shop-mcp: { condition: service_healthy } }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8002/health')"]
+
+  orchestrator:
+    <<: *service
+    command: orchestrator
+    environment: *llm-environment
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      orders-agent: { condition: service_healthy }
+      refunds-agent: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')"]
+
+volumes:
+  shop-data:
