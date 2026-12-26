@@ -1,99 +1,103 @@
-# Assistant multi-agents de service client e-commerce
+# Multi-agent customer service assistant for e-commerce
 
-Un client demande où est sa commande ou veut être remboursé. Un agent orchestrateur comprend la demande et la confie à un agent spécialisé, qui consulte la boutique avec des droits limités à ce client.
+**English** | [Français](README.fr.md)
 
-**Le modèle peut préparer un remboursement, jamais le payer.** Le paiement demande un clic du client et, au-delà d'un plafond, l'accord du support. Cette règle est appliquée par le serveur, pas par le prompt.
+A customer asks where an order is, or wants a refund. An orchestrator agent understands the request and hands it to a specialist agent, which queries the shop with permissions limited to that customer.
 
-Technologies : Python, Claude sur Amazon Bedrock, MCP (Model Context Protocol), A2A (Agent2Agent), FastAPI, SQLite, Docker.
+**The model can prepare a refund, but never pay it.** Payment requires a click from the customer and, above a limit, approval from support. The server enforces this rule, not the prompt.
 
-![Page de démo : le remboursement préparé attend la confirmation du client](docs/demo.png)
+Technologies: Python, Claude on Amazon Bedrock, MCP (Model Context Protocol), A2A (Agent2Agent), FastAPI, SQLite, Docker.
+
+![Demo page, in French: the prepared refund is waiting for the customer's confirmation](docs/demo.png)
 
 ## Architecture
 
-![Schéma : l'utilisateur parle à l'orchestrateur, qui délègue aux agents commandes et remboursements. Ses clics passent par l'API du site, sans modèle. Tous les accès aux données passent par le serveur MCP.](docs/architecture.svg)
+![Diagram: the user talks to the orchestrator, which delegates to the orders and refunds agents. Clicks go through the website API, with no model involved. All data access goes through the MCP server.](docs/architecture.svg)
 
-L'API du site et l'orchestrateur sont dans le même service, mais suivent deux chemins séparés avec des jetons différents.
+The website API and the orchestrator run in the same service, but follow two separate paths with different tokens.
 
-| Service | Port | Rôle |
+| Service | Port | Role |
 |---|---|---|
-| `orchestrator` | 8000 | API publique, page web de démo, dialogue avec l'utilisateur |
-| `orders-agent` | 8001 | Consultation des commandes, en lecture seule |
-| `refunds-agent` | 8002 | Éligibilité et préparation des remboursements |
-| `shop-mcp` | 8100 | Seul accès aux données : vérifie les droits et applique les règles |
+| `orchestrator` | 8000 | Public API, demo web page, conversation with the user |
+| `orders-agent` | 8001 | Looks up orders, read-only |
+| `refunds-agent` | 8002 | Checks refund eligibility and prepares refunds |
+| `shop-mcp` | 8100 | Only access to the data: checks permissions and applies the rules |
 
-## Démarrage
+## Getting started
 
-Le mode `stub`, actif par défaut dans `.env.example`, remplace Claude par des règles fixes. Il permet de lancer tout le projet sans compte AWS, mais ne montre pas la qualité des réponses.
+`stub` mode, the default in `.env.example`, replaces Claude with fixed rules. It runs the whole project without an AWS account, but doesn't show the quality of the answers.
 
 ```bash
 cp .env.example .env
-python3 -c "import secrets; print(secrets.token_urlsafe(48))"   # à copier dans JWT_SECRET
+python3 -c "import secrets; print(secrets.token_urlsafe(48))"   # copy into JWT_SECRET
 docker compose up --build
 ```
 
-Ouvrir ensuite <http://127.0.0.1:8000>.
+Then open <http://127.0.0.1:8000>.
 
-Sans Docker (Python 3.10 ou plus récent) :
+Without Docker (Python 3.10 or later):
 
 ```bash
-python3 -m venv .venv && . .venv/bin/activate   # Debian/Ubuntu : paquet python3-venv requis
+python3 -m venv .venv && . .venv/bin/activate   # Debian/Ubuntu: requires the python3-venv package
 pip install -e ".[dev]"
 shop-assistant all
 ```
 
-### Scénario de démo
+### Demo scenario
 
-1. En tant qu'Alice : « Où est ma commande ORD-1002 ? »
-2. « Je veux un remboursement de ORD-1001, le casque est cassé. » Un bouton de confirmation apparaît. Rien n'est payé avant le clic.
-3. « Remboursement de ORD-1004, l'écran a des pixels morts. » Après confirmation, le montant dépasse 100 € : la demande passe au support.
-4. En tant que Sam (support) : approuver ou refuser la demande.
-5. En tant que Bob : demander la commande ORD-1001 d'Alice. Elle reste introuvable.
+The demo page and the `stub` answers are in French, but you can write in English. Claude answers in the language you use.
 
-`shop-assistant audit` affiche ensuite qui a fait quoi, par quel agent, et ce qui a été refusé. Avec Docker : `docker compose exec shop-mcp shop-assistant audit`.
+1. As Alice: "Where is my order ORD-1002?"
+2. "I want a refund for ORD-1001, the headphones are broken." A confirmation button appears. Nothing is paid before the click.
+3. "Refund for ORD-1004, the screen has dead pixels." Once confirmed, the amount is over €100, so the request goes to support.
+4. As Sam (support): approve or reject the request.
+5. As Bob: ask for Alice's order ORD-1001. It can't be found.
 
-### Utiliser Claude sur Bedrock
+`shop-assistant audit` then shows who did what, through which agent, and what was refused. With Docker: `docker compose exec shop-mcp shop-assistant audit`.
 
-1. Demander l'accès au modèle dans la console Amazon Bedrock.
-2. Autoriser `bedrock:InvokeModel` sur le modèle et son profil d'inférence.
-3. Fournir des identifiants AWS (profil, variables d'environnement ou rôle IAM). Avec Docker Compose, les exporter dans le terminal.
-4. Mettre `LLM_PROVIDER=bedrock` dans `.env`.
+### Using Claude on Bedrock
 
-| Besoin | `BEDROCK_MODEL_ID` |
+1. Request access to the model in the Amazon Bedrock console.
+2. Allow `bedrock:InvokeModel` on the model and its inference profile.
+3. Provide AWS credentials (profile, environment variables or IAM role). With Docker Compose, export them in the terminal.
+4. Set `LLM_PROVIDER=bedrock` in `.env`.
+
+| Need | `BEDROCK_MODEL_ID` |
 |---|---|
-| Par défaut | `global.anthropic.claude-opus-5-6` |
-| Traitement dans l'UE | `eu.anthropic.claude-opus-5-5`, avec `BEDROCK_FALLBACK_MODEL_ID` vide |
+| Default | `global.anthropic.claude-opus-5-6` |
+| Processing in the EU | `eu.anthropic.claude-opus-5-5`, with `BEDROCK_FALLBACK_MODEL_ID` empty |
 
-Claude Opus 5.6 exige une rétention des données de 30 jours sur le compte AWS et n'a pas de profil d'inférence européen. Si un filtre de sécurité du modèle refuse une demande, le SDK réessaie avec le modèle de `BEDROCK_FALLBACK_MODEL_ID`.
+Claude Opus 5.6 requires 30-day data retention on the AWS account and has no European inference profile. If one of the model's safety filters declines a request, the SDK retries it with the model in `BEDROCK_FALLBACK_MODEL_ID`.
 
-## Gestion des accès
+## Access control
 
-Chaque appel entre services porte un nouveau jeton JWT qui contient l'utilisateur, le service destinataire, la chaîne des agents intermédiaires et les droits.
+Every call between services carries a new JWT that holds the user, the target service, the chain of agents in between and the permissions.
 
-- **Les droits ne font que diminuer.** Un agent reçoit l'intersection des droits de l'utilisateur et de ceux prévus pour l'agent.
-- **Un jeton ne sert qu'à un service.** Celui du navigateur est refusé par les agents et par le serveur MCP.
-- **L'identité vient du jeton**, jamais d'un argument choisi par le modèle.
+- **Permissions can only shrink.** An agent gets the intersection of the user's permissions and those defined for the agent.
+- **A token works for one service only.** The browser's token is rejected by the agents and by the MCP server.
+- **Identity comes from the token**, never from an argument chosen by the model.
 
-| Droit | Client | Support | Agent commandes | Agent remboursements |
+| Permission | Customer | Support | Orders agent | Refunds agent |
 |---|:-:|:-:|:-:|:-:|
-| Lire ses commandes | ✓ | ✓ | ✓ | ✓ |
-| Lire toutes les commandes | | ✓ | si support | si support |
-| Préparer un remboursement | ✓ | | | si client |
-| Confirmer son remboursement | ✓ | | | |
-| Approuver un remboursement | | ✓ | | |
+| Read own orders | ✓ | ✓ | ✓ | ✓ |
+| Read all orders | | ✓ | for support | for support |
+| Prepare a refund | ✓ | | | for customers |
+| Confirm own refund | ✓ | | | |
+| Approve a refund | | ✓ | | |
 
-## Contrôle des actions
+## Action control
 
-| Risque | Protection |
+| Risk | Protection |
 |---|---|
-| Le modèle est manipulé, par exemple par une note de commande piégée | Aucun agent n'a le droit de payer. Le serveur refuse aussi toute confirmation passée par un agent |
-| Montant inventé | Le montant est calculé par le serveur à partir de la commande |
-| Double remboursement | Transaction et index unique en base |
-| Remboursement découpé pour éviter l'accord du support | Le plafond porte sur le total des 30 derniers jours |
-| Confirmation oubliée | La demande expire après 30 minutes |
-| Recherche de commandes d'autres clients | Même réponse que la commande existe ou non |
-| Action contestée | Journal d'audit des succès et des refus |
+| The model is manipulated, for example by a malicious order note | No agent has permission to pay. The server also refuses any confirmation that comes through an agent |
+| Made-up amount | The server computes the amount from the order |
+| Double refund | Database transaction and unique index |
+| Refund split up to avoid support approval | The limit applies to the total over the last 30 days |
+| Forgotten confirmation | The request expires after 30 minutes |
+| Probing for other customers' orders | Same answer whether or not the order exists |
+| Disputed action | Audit log of successes and refusals |
 
-Le plafond, le délai de remboursement et la durée de confirmation se règlent dans `.env`.
+The limit, the refund period and the confirmation time are set in `.env`.
 
 ## Tests
 
@@ -101,21 +105,21 @@ Le plafond, le délai de remboursement et la durée de confirmation se règlent 
 pytest
 ```
 
-Les tests lancent les quatre services sur de vrais ports HTTP et ne remplacent que l'appel à Bedrock. L'un d'eux simule un modèle hostile qui tente de payer un remboursement et de lire la commande d'un autre client. Ils vérifient les règles et les échanges entre services, pas la qualité des réponses de Claude.
+The tests start the four services on real HTTP ports and replace only the call to Bedrock. One of them simulates a hostile model that tries to pay a refund and read another customer's order. They check the rules and the exchanges between services, not the quality of Claude's answers.
 
-## Organisation du code
+## Code structure
 
 ```text
 src/shop_assistant/
-├── auth.py            jetons, rôles, délégation
-├── llm.py             client Bedrock et boucle d'outils commune
-├── stub_llm.py        modèle factice hors ligne
-├── mcp_client.py      appels au serveur MCP
-├── mcp_server/        outils MCP, règles métier, audit
-├── agents/            agents spécialisés exposés en A2A
-└── orchestrator/      API, délégation A2A, page web
+├── auth.py            tokens, roles, delegation
+├── llm.py             Bedrock client and shared tool loop
+├── stub_llm.py        offline stand-in for the model
+├── mcp_client.py      calls to the MCP server
+├── mcp_server/        MCP tools, business rules, audit
+├── agents/            specialist agents served over A2A
+└── orchestrator/      API, A2A delegation, web page
 ```
 
-## Licence
+## License
 
 [MIT](LICENSE)

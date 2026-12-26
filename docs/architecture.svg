@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 340" role="img" aria-labelledby="title desc" font-family="system-ui, -apple-system, 'Segoe UI', Arial, sans-serif" font-size="15">
   <title id="title">Architecture</title>
-  <desc id="desc">L'utilisateur parle à l'orchestrateur, qui délègue aux agents commandes et remboursements par A2A. Ses clics passent par l'API du site, sans modèle. Tous les accès aux données passent par le serveur MCP.</desc>
+  <desc id="desc">The user talks to the orchestrator, which delegates to the orders and refunds agents over A2A. Clicks go through the website API, with no model involved. All data access goes through the MCP server.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M0 0 L10 5 L0 10 z" fill="#57606a"/>
@@ -31,17 +31,17 @@
     <rect x="800" y="110" width="160" height="80" rx="8"/>
   </g>
   <g text-anchor="middle" fill="#1f2328">
-    <text x="95" y="161" font-weight="600">Client</text><text x="95" y="181">ou support</text>
-    <text x="350" y="81" font-weight="600">Orchestrateur</text><text x="350" y="101">Claude</text>
-    <text x="640" y="51" font-weight="600">Agent commandes</text><text x="640" y="71">Claude</text>
-    <text x="640" y="146" font-weight="600">Agent remboursements</text><text x="640" y="166">Claude</text>
-    <text x="350" y="266" font-weight="600">API du site</text><text x="350" y="286">sans modèle</text>
-    <text x="880" y="145" font-weight="600">Serveur MCP</text><text x="880" y="167">droits, règles, audit</text>
+    <text x="95" y="161" font-weight="600">Customer</text><text x="95" y="181">or support</text>
+    <text x="350" y="81" font-weight="600">Orchestrator</text><text x="350" y="101">Claude</text>
+    <text x="640" y="51" font-weight="600">Orders agent</text><text x="640" y="71">Claude</text>
+    <text x="640" y="146" font-weight="600">Refunds agent</text><text x="640" y="166">Claude</text>
+    <text x="350" y="266" font-weight="600">Website API</text><text x="350" y="286">no model</text>
+    <text x="880" y="145" font-weight="600">MCP server</text><text x="880" y="167">access, rules, audit</text>
     <text x="880" y="280" font-weight="600">SQLite</text>
   </g>
   <g text-anchor="middle" fill="#57606a" font-size="13">
     <text x="200" y="112">chat</text>
-    <text x="180" y="236">clic : confirmer,</text><text x="180" y="252">approuver</text>
+    <text x="180" y="236">click: confirm,</text><text x="180" y="252">approve</text>
     <text x="487" y="54">A2A</text><text x="478" y="138">A2A</text>
     <text x="786" y="78">MCP</text><text x="768" y="142">MCP</text><text x="600" y="262">MCP</text>
   </g>
