@@ -161,3 +161,11 @@ def test_demo_login_can_be_turned_off(settings):
 def test_refusal_message_is_readable(stack):
     response = stack.api.post("/refunds/RF-NONE/confirm", headers=stack.login("alice"))
     assert response.json()["detail"] == "This refund is not waiting for your confirmation."
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [("Where is my order ORD-1002?", "Order ORD-1002: shipped"), ("Où est ma commande ORD-1002 ?", "Commande ORD-1002 : shipped")],
+)
+def test_offline_demo_answers_in_the_language_of_the_message(stack, message, expected):
+    assert expected in stack.chat(stack.login("alice"), message).json()["answer"]

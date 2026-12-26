@@ -1,14 +1,15 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Service client</title>
+<title>Customer service</title>
 <style>
   :root { color-scheme: light dark; --line: color-mix(in srgb, currentColor 20%, transparent); --accent: #0b6e4f; }
   * { box-sizing: border-box; }
   body { margin: 0 auto; max-width: 720px; height: 100dvh; padding: 16px; display: flex; flex-direction: column; gap: 12px; font: 16px/1.5 system-ui, sans-serif; }
   header, form, .actions { display: flex; gap: 8px; align-items: center; }
+  header { flex-wrap: wrap; }
   h1 { font-size: 1.15rem; margin: 0 auto 0 0; }
   #log { flex: 1; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
   .message { max-width: 85%; padding: 8px 12px; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); }
@@ -25,31 +26,131 @@
 </head>
 <body>
 <header>
-  <h1>Service client</h1>
-  <label for="user">Compte de démo</label>
+  <h1 data-text="title"></h1>
+  <label for="user" data-text="account"></label>
   <select id="user">
-    <option value="alice">Alice (cliente)</option>
-    <option value="bob">Bob (client)</option>
-    <option value="sam">Sam (support)</option>
+    <option value="alice" data-text="alice"></option>
+    <option value="bob" data-text="bob"></option>
+    <option value="sam" data-text="sam"></option>
   </select>
+  <button type="button" id="language"></button>
 </header>
 <div id="log" role="log" aria-live="polite"></div>
-<section id="refunds" aria-label="Remboursements à traiter"></section>
+<section id="refunds"></section>
 <form id="form">
-  <input id="message" aria-label="Votre message" placeholder="Où est ma commande ORD-1002 ?" maxlength="4000" autocomplete="off" required>
-  <button class="primary" id="send">Envoyer</button>
+  <input id="message" maxlength="4000" autocomplete="off" required>
+  <button class="primary" id="send" data-text="send"></button>
 </form>
 <script>
+const TEXTS = {
+  en: {
+    title: "Customer service",
+    account: "Demo account",
+    alice: "Alice (customer)",
+    bob: "Bob (customer)",
+    sam: "Sam (support)",
+    refundsLabel: "Refunds to handle",
+    messageLabel: "Your message",
+    placeholder: "Where is my order ORD-1002?",
+    send: "Send",
+    greeting: "Hello! Do you have a question about an order or a refund?",
+    waiting: "Looking into it…",
+    signInFailed: "Could not sign in.",
+    failed: "Something went wrong. Try again.",
+    confirm: "Confirm the refund",
+    cancel: "Cancel",
+    approve: "Approve",
+    reject: "Reject",
+    refunded: "Refund done (simulated payment).",
+    pending_approval: "Confirmed. This amount needs approval from support.",
+    cancelled: "Refund cancelled.",
+    rejected: "Refund rejected.",
+    refund: (amount, items, order) => `${amount}: ${items}, order ${order}`,
+    customer: (id) => ` (customer: ${id})`,
+  },
+  fr: {
+    title: "Service client",
+    account: "Compte de démo",
+    alice: "Alice (cliente)",
+    bob: "Bob (client)",
+    sam: "Sam (support)",
+    refundsLabel: "Remboursements à traiter",
+    messageLabel: "Votre message",
+    placeholder: "Où est ma commande ORD-1002 ?",
+    send: "Envoyer",
+    greeting: "Bonjour ! Une question sur une commande ou un remboursement ?",
+    waiting: "Recherche en cours…",
+    signInFailed: "Connexion impossible.",
+    failed: "Une erreur est survenue. Réessayez.",
+    confirm: "Confirmer le remboursement",
+    cancel: "Annuler",
+    approve: "Approuver",
+    reject: "Refuser",
+    refunded: "Remboursement effectué (paiement simulé).",
+    pending_approval: "Confirmé. Ce montant demande l'accord du support.",
+    cancelled: "Remboursement annulé.",
+    rejected: "Remboursement refusé.",
+    refund: (amount, items, order) => `${amount} : ${items}, commande ${order}`,
+    customer: (id) => ` (client : ${id})`,
+  },
+};
+// The API answers in English. Messages missing here are shown as they are.
+const API_MESSAGES_FR = {
+  "Please sign in.": "Veuillez vous reconnecter.",
+  "The assistant is busy. Try again in a moment.": "L'assistant est très sollicité. Réessayez dans un instant.",
+  "The assistant is unavailable. Try again later.": "L'assistant est indisponible. Réessayez plus tard.",
+  "This conversation is too long. Start a new one.": "Cette conversation est trop longue. Commencez-en une nouvelle.",
+  "Conversation not found. Start a new one.": "Conversation introuvable. Commencez-en une nouvelle.",
+  "This refund is not waiting for your confirmation.": "Ce remboursement n'attend pas votre confirmation.",
+  "This refund is not waiting for approval.": "Ce remboursement n'attend pas d'accord.",
+  "This refund has already changed. Reload and try again.": "Ce remboursement a déjà changé. Rechargez la page.",
+  "You can't decide on your own refund.": "Vous ne pouvez pas décider de votre propre remboursement.",
+};
+
 const $ = (id) => document.getElementById(id);
+const renderers = new WeakMap(); // node -> function giving its text in the current language
+let language = "en";
+try { if (localStorage.getItem("language") === "fr") language = "fr"; } catch { /* storage blocked */ }
 let session = null;
 
+const t = (key) => TEXTS[language][key];
+const translated = (key) => () => t(key);
+const errorText = (error) => () =>
+  error.detail ? (language === "fr" && API_MESSAGES_FR[error.detail]) || error.detail : t("failed");
+
 // Text is always set with textContent, so nothing from a model or an order runs as HTML.
+// `text` is a string, or a function when the text depends on the language.
 function element(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
-  if (text) node.textContent = text;
+  if (typeof text === "function") {
+    renderers.set(node, text);
+    node.dataset.text = "";
+    node.textContent = text();
+  } else if (text) node.textContent = text;
   return node;
 }
+
+function applyLanguage() {
+  document.documentElement.lang = language;
+  document.title = t("title");
+  document.querySelectorAll("[data-text]").forEach((node) => {
+    const render = renderers.get(node);
+    node.textContent = render ? render() : t(node.dataset.text);
+  });
+  $("message").placeholder = t("placeholder");
+  $("message").setAttribute("aria-label", t("messageLabel"));
+  $("refunds").setAttribute("aria-label", t("refundsLabel"));
+  const other = language === "en" ? "fr" : "en";
+  $("language").textContent = { en: "English", fr: "Français" }[other];
+  $("language").lang = other;
+}
+
+$("language").onclick = () => {
+  language = language === "en" ? "fr" : "en";
+  try { localStorage.setItem("language", language); } catch { /* storage blocked */ }
+  applyLanguage();
+};
 
 function show(kind, text) {
   const node = element("div", `message ${kind}`, text);
@@ -63,47 +164,49 @@ async function api(current, method, path, body) {
   if (current.token) headers.Authorization = `Bearer ${current.token}`;
   const response = await fetch(path, { method, headers, body: body && JSON.stringify(body) });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : `Erreur ${response.status}`);
+  if (!response.ok) {
+    const error = new Error(`HTTP ${response.status}`);
+    if (typeof data.detail === "string") error.detail = data.detail;
+    throw error;
+  }
   return data;
 }
 
-const OUTCOMES = {
-  refunded: "Remboursement effectué (paiement simulé).",
-  pending_approval: "Confirmé. Le montant demande l'accord du support.",
-  cancelled: "Remboursement annulé.",
-  rejected: "Remboursement refusé.",
-};
+function describe(refund, withCustomer) {
+  const locale = language === "fr" ? "fr-FR" : "en-GB";
+  const amount = (refund.amount_cents / 100).toLocaleString(locale, { style: "currency", currency: refund.currency });
+  return t("refund")(amount, refund.items.join(", "), refund.order_id) + (withCustomer ? t("customer")(refund.customer_id) : "");
+}
 
 function showRefunds(refunds) {
   const current = session;
+  const isSupport = current.role === "support";
   $("refunds").replaceChildren(...refunds.map((refund) => {
-    const amount = (refund.amount_cents / 100).toLocaleString("fr-FR", { style: "currency", currency: refund.currency });
     const card = element("div", "refund");
     const actions = element("div", "actions");
     const add = (label, className, path, body) => {
-      const button = element("button", className, label);
+      const button = element("button", className, translated(label));
       button.type = "button";
       button.onclick = async () => {
         actions.querySelectorAll("button").forEach((other) => { other.disabled = true; });
         let notice;
         try {
-          notice = OUTCOMES[(await api(current, "POST", `/refunds/${refund.id}/${path}`, body)).status];
-        } catch (error) { notice = error.message; }
+          notice = translated((await api(current, "POST", `/refunds/${refund.id}/${path}`, body)).status);
+        } catch (error) { notice = errorText(error); }
         if (session !== current) return;
         show("notice", notice);
         refresh(current);
       };
       actions.append(button);
     };
-    if (current.role === "support") {
-      add("Approuver", "primary", "decision", { approve: true });
-      add("Refuser", "", "decision", { approve: false });
+    if (isSupport) {
+      add("approve", "primary", "decision", { approve: true });
+      add("reject", "", "decision", { approve: false });
     } else {
-      add("Confirmer le remboursement", "primary", "confirm");
-      add("Annuler", "", "cancel");
+      add("confirm", "primary", "confirm");
+      add("cancel", "", "cancel");
     }
-    const who = current.role === "support" ? ` (client : ${refund.customer_id})` : "";
-    card.append(element("p", "", `${amount} : ${refund.items.join(", ")}, commande ${refund.order_id}${who}`), actions);
+    card.append(element("p", "", () => describe(refund, isSupport)), actions);
     return card;
   }));
 }
@@ -112,7 +215,7 @@ async function refresh(current) {
   try {
     const refunds = await api(current, "GET", "/refunds/to-decide");
     if (session === current) showRefunds(refunds);
-  } catch (error) { if (session === current) show("notice", error.message); }
+  } catch (error) { if (session === current) show("notice", errorText(error)); }
 }
 
 async function signIn() {
@@ -126,9 +229,9 @@ async function signIn() {
     current.token = login.access_token;
     current.role = login.role;
     $("send").disabled = false;
-    show("assistant", "Bonjour ! Une question sur une commande ou un remboursement ?");
+    show("assistant", translated("greeting"));
     refresh(current);
-  } catch (error) { if (session === current) show("notice", `Connexion impossible : ${error.message}`); }
+  } catch { if (session === current) show("notice", translated("signInFailed")); }
 }
 
 $("user").onchange = signIn;
@@ -140,7 +243,7 @@ $("form").onsubmit = async (event) => {
   $("message").value = "";
   $("send").disabled = true;
   show("user", message);
-  const waiting = show("notice", "Recherche en cours…");
+  const waiting = show("notice", translated("waiting"));
   try {
     const reply = await api(current, "POST", "/chat", { message, conversation_id: current.conversation });
     if (session !== current) return;
@@ -148,12 +251,13 @@ $("form").onsubmit = async (event) => {
     show("assistant", reply.answer);
     showRefunds(reply.refunds_to_decide);
   } catch (error) {
-    if (session === current) show("notice", error.message);
+    if (session === current) show("notice", errorText(error));
   } finally {
     waiting.remove();
     if (session === current) { $("send").disabled = false; $("message").focus(); }
   }
 };
+applyLanguage();
 signIn();
 </script>
 </body>

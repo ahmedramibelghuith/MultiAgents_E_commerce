@@ -420,13 +420,13 @@ class Store:
             conn.executemany(
                 "INSERT INTO order_items VALUES (?, ?, ?, ?, ?, ?)",
                 [
-                    ("1001-1", "ORD-1001", "Casque audio sans fil", 1, 7990, 0),
-                    ("1001-2", "ORD-1001", "Câble USB-C", 2, 625, 0),
-                    ("1002-1", "ORD-1002", "Clavier mécanique", 1, 10900, 0),
-                    ("1003-1", "ORD-1003", "Souris ergonomique", 1, 4500, 0),
-                    ("1004-1", "ORD-1004", "Écran 27 pouces", 1, 34900, 0),
-                    ("1004-2", "ORD-1004", "Carte cadeau", 1, 5000, 1),
-                    ("2001-1", "ORD-2001", "Baskets", 1, 11900, 0),
+                    ("1001-1", "ORD-1001", "Wireless headphones", 1, 7990, 0),
+                    ("1001-2", "ORD-1001", "USB-C cable", 2, 625, 0),
+                    ("1002-1", "ORD-1002", "Mechanical keyboard", 1, 10900, 0),
+                    ("1003-1", "ORD-1003", "Ergonomic mouse", 1, 4500, 0),
+                    ("1004-1", "ORD-1004", "27-inch monitor", 1, 34900, 0),
+                    ("1004-2", "ORD-1004", "Gift card", 1, 5000, 1),
+                    ("2001-1", "ORD-2001", "Sneakers", 1, 11900, 0),
                 ],
             )
             conn.execute("COMMIT")

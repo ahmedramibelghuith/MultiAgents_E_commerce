@@ -8,7 +8,7 @@ Un client demande où est sa commande ou veut être remboursé. Un agent orchest
 
 Technologies : Python, Claude sur Amazon Bedrock, MCP (Model Context Protocol), A2A (Agent2Agent), FastAPI, SQLite, Docker.
 
-![Page de démo : le remboursement préparé attend la confirmation du client](docs/demo.png)
+![Page de démo : le remboursement préparé attend la confirmation du client](docs/demo.fr.png)
 
 ## Architecture
 
@@ -44,6 +44,8 @@ shop-assistant all
 ```
 
 ### Scénario de démo
+
+La page de démo s'ouvre en anglais ; le bouton « Français » change la langue. L'assistant répond dans la langue du message.
 
 1. En tant qu'Alice : « Où est ma commande ORD-1002 ? »
 2. « Je veux un remboursement de ORD-1001, le casque est cassé. » Un bouton de confirmation apparaît. Rien n'est payé avant le clic.

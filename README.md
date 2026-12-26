@@ -8,7 +8,7 @@ A customer asks where an order is, or wants a refund. An orchestrator agent unde
 
 Technologies: Python, Claude on Amazon Bedrock, MCP (Model Context Protocol), A2A (Agent2Agent), FastAPI, SQLite, Docker.
 
-![Demo page, in French: the prepared refund is waiting for the customer's confirmation](docs/demo.png)
+![Demo page: the prepared refund is waiting for the customer's confirmation](docs/demo.png)
 
 ## Architecture
 
@@ -45,7 +45,7 @@ shop-assistant all
 
 ### Demo scenario
 
-The demo page and the `stub` answers are in French, but you can write in English. Claude answers in the language you use.
+The demo page is in English, with a button to switch to French. The assistant answers in the language you write in.
 
 1. As Alice: "Where is my order ORD-1002?"
 2. "I want a refund for ORD-1001, the headphones are broken." A confirmation button appears. Nothing is paid before the click.
